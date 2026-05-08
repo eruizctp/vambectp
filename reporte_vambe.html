@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>VAMBE Analytics – Reporte de Leads</title>
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --border: #2a2d3e;
+    --text: #e2e8f0;
+    --muted: #8892a4;
+    --accent: #4f8ef7;
+    --green: #34d399;
+    --red: #f87171;
+    --orange: #fb923c;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(135deg, #1a1d27 0%, #12162a 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  header .logo { font-size: 24px; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; }
+  header .subtitle { color: var(--muted); font-size: 14px; }
+  header .badge {
+    margin-left: auto; background: #1e3a5f; color: var(--accent);
+    padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
+  }
+
+  /* ── Layout ── */
+  .container { max-width: 1400px; margin: 0 auto; padding: 24px 32px; }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+  .tab-btn {
+    padding: 10px 20px; background: none; border: none; color: var(--muted);
+    cursor: pointer; font-size: 14px; font-weight: 500; border-bottom: 2px solid transparent;
+    transition: all .2s; margin-bottom: -1px;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── KPI cards ── */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 28px; }
+  .kpi-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; position: relative; overflow: hidden;
+  }
+  .kpi-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--kpi-color, var(--accent));
+  }
+  .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+  .kpi-value { font-size: 32px; font-weight: 700; color: var(--kpi-color, var(--text)); line-height: 1; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  /* ── Chart cards ── */
+  .chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .chart-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  @media (max-width: 900px) { .chart-grid-2, .chart-grid-3 { grid-template-columns: 1fr; } }
+  .chart-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+  }
+  .chart-card h3 { font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 16px; text-transform: uppercase; letter-spacing: .5px; }
+  .chart-card.full { grid-column: 1 / -1; }
+
+  /* ── Table ── */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 10px 14px; color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: .5px; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 14px; border-bottom: 1px solid #1e2130; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #1e2130; }
+  .badge-won { background: #064e3b; color: var(--green); padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .badge-stage { background: #1e3a5f; color: var(--accent); padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+
+  /* ── Insight box ── */
+  .insights { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap: 16px; margin-bottom: 24px; }
+  .insight {
+    background: var(--card); border: 1px solid var(--border);
+    border-left: 3px solid var(--insight-color, var(--accent));
+    border-radius: 8px; padding: 16px;
+  }
+  .insight-icon { font-size: 20px; margin-bottom: 8px; }
+  .insight-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .insight-body { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  /* ── Granularity toggle ── */
+  .toggle-group { display: flex; gap: 8px; margin-bottom: 16px; }
+  .toggle-btn {
+    padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border);
+    background: none; color: var(--muted); cursor: pointer; font-size: 13px; transition: all .15s;
+  }
+  .toggle-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* ── Footer ── */
+  footer { text-align: center; padding: 24px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--border); margin-top: 32px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">⚡ VAMBE Analytics</div>
+    <div class="subtitle">Reporte de Leads · Campañas Meta · Mar–May 2026</div>
+  </div>
+  <div class="badge">7.835 leads</div>
+</header>
+
+<div class="container">
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('overview')">📈 Resumen</button>
+    <button class="tab-btn" onclick="showTab('funnel')">🔽 Embudo</button>
+    <button class="tab-btn" onclick="showTab('campaigns')">📣 Campañas</button>
+    <button class="tab-btn" onclick="showTab('attention')">🤖 Atención</button>
+    <button class="tab-btn" onclick="showTab('won')">🏆 Convertidos</button>
+  </div>
+
+  <!-- ══════════════ TAB: OVERVIEW ══════════════ -->
+  <div id="tab-overview" class="tab-panel active">
+
+    <div class="kpi-grid">
+      <div class="kpi-card" style="--kpi-color:#4f8ef7">
+        <div class="kpi-label">Total Leads</div>
+        <div class="kpi-value">7.835</div>
+        <div class="kpi-sub">Mar 6 – May 8, 2026</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#34d399">
+        <div class="kpi-label">Leads Activos</div>
+        <div class="kpi-value">6.006</div>
+        <div class="kpi-sub">76.7% del total</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#fb923c">
+        <div class="kpi-label">Leads Perdidos</div>
+        <div class="kpi-value">1.831</div>
+        <div class="kpi-sub">23.4% del total</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#a78bfa">
+        <div class="kpi-label">Convertidos (won)</div>
+        <div class="kpi-value">10</div>
+        <div class="kpi-sub">Tasa: 0.13%</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#f87171">
+        <div class="kpi-label">Sin Atender</div>
+        <div class="kpi-value">435</div>
+        <div class="kpi-sub">5.5% sin respuesta</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#34d399">
+        <div class="kpi-label">IA VAMBE</div>
+        <div class="kpi-value">14.3%</div>
+        <div class="kpi-sub">1.119 leads</div>
+      </div>
+    </div>
+
+    <div class="insights">
+      <div class="insight" style="--insight-color:#f87171">
+        <div class="insight-icon">⚠️</div>
+        <div class="insight-title">Cuello de botella en Asistencia Humana</div>
+        <div class="insight-body">El 74.5% de todos los leads se queda atascado en "Asistencia Humana" sin avanzar al agendamiento. Solo 17 de 7.835 llegan a agendar una visita.</div>
+      </div>
+      <div class="insight" style="--insight-color:#fb923c">
+        <div class="insight-icon">📅</div>
+        <div class="insight-title">Volumen muy concentrado</div>
+        <div class="insight-body">3.890 leads llegaron solo la semana del 16 Mar (50% del total). Esto sugiere campañas de lanzamiento intensas que saturan la operación.</div>
+      </div>
+      <div class="insight" style="--insight-color:#34d399">
+        <div class="insight-icon">🏆</div>
+        <div class="insight-title">Hacienda Don Félix: mejor conversión</div>
+        <div class="insight-body">Con solo 86 leads tiene la tasa de conversión más alta (1.16%). Vale la pena analizar qué hace diferente esa campaña y replicarlo.</div>
+      </div>
+      <div class="insight" style="--insight-color:#4f8ef7">
+        <div class="insight-icon">🤖</div>
+        <div class="insight-title">VAMBE cubre más en semanas tranquilas</div>
+        <div class="insight-body">En abril (bajo volumen) la IA atendió ~35–40% de los leads. En picos (marzo/mayo) baja al 5% porque el equipo humano toma el control masivamente.</div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <h3>Leads por Período</h3>
+      <div class="toggle-group">
+        <button class="toggle-btn active" onclick="setGran('semana')">Semanal</button>
+        <button class="toggle-btn" onclick="setGran('dia')">Diario</button>
+      </div>
+      <div id="chart-timeline" style="height:320px"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════ TAB: FUNNEL ══════════════ -->
+  <div id="tab-funnel" class="tab-panel">
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <h3>Embudo de Conversión</h3>
+        <div id="chart-funnel" style="height:420px"></div>
+      </div>
+      <div class="chart-card">
+        <h3>Distribución por Etapa (todas)</h3>
+        <div id="chart-etapas" style="height:420px"></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Tabla de Etapas</h3>
+      <table>
+        <thead><tr><th>Etapa</th><th>Leads</th><th>% del Total</th></tr></thead>
+        <tbody id="etapas-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══════════════ TAB: CAMPAÑAS ══════════════ -->
+  <div id="tab-campaigns" class="tab-panel">
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <h3>Volumen de Leads por Campaña</h3>
+        <div id="chart-camp-leads" style="height:380px"></div>
+      </div>
+      <div class="chart-card">
+        <h3>Tasa de Conversión por Campaña (%)</h3>
+        <div id="chart-camp-conv" style="height:380px"></div>
+      </div>
+    </div>
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <h3>Lead Score Promedio por Campaña</h3>
+        <div id="chart-score-camp" style="height:320px"></div>
+      </div>
+      <div class="chart-card">
+        <h3>Tabla de Campañas</h3>
+        <table>
+          <thead><tr><th>Campaña</th><th>Leads</th><th>Conv %</th></tr></thead>
+          <tbody id="camp-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ TAB: ATENCIÓN ══════════════ -->
+  <div id="tab-attention" class="tab-panel">
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <h3>Distribución Total de Atención</h3>
+        <div id="chart-att-pie" style="height:360px"></div>
+      </div>
+      <div class="chart-card">
+        <h3>Evolución Semanal por Tipo de Atención</h3>
+        <div id="chart-att-weekly" style="height:360px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ TAB: CONVERTIDOS ══════════════ -->
+  <div id="tab-won" class="tab-panel">
+    <div class="kpi-grid" style="margin-bottom:24px">
+      <div class="kpi-card" style="--kpi-color:#34d399">
+        <div class="kpi-label">Total Convertidos</div>
+        <div class="kpi-value">10</div>
+        <div class="kpi-sub">won en el período</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#4f8ef7">
+        <div class="kpi-label">Tasa Global</div>
+        <div class="kpi-value">0.13%</div>
+        <div class="kpi-sub">sobre 7.835 leads</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#a78bfa">
+        <div class="kpi-label">Escrituraron</div>
+        <div class="kpi-value">1</div>
+        <div class="kpi-sub">C Roura Wladimir</div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Leads Convertidos (won)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Etapa Actual</th>
+            <th>Campaña</th>
+            <th>Lead Score</th>
+            <th>Historial</th>
+          </tr>
+        </thead>
+        <tbody id="won-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<footer>VAMBE Analytics · Generado el 08/05/2026 · Datos: contactos_estandarizados.xlsx</footer>
+
+<script>
+// ── DATA ────────────────────────────────────────────────────────────────────
+const D = {"kpis":{"total":7835,"active":6006,"won":10,"lost":1831,"conv":0.13,"ai_att":1119,"unatt":435},"timeline":{"Semana":["2026-03-02","2026-03-09","2026-03-16","2026-03-23","2026-03-30","2026-04-06","2026-04-13","2026-04-20","2026-04-27","2026-05-04"],"Leads":[1,7,3890,413,88,126,222,287,571,2230]},"timeline_day":{"Día":["2026-03-06","2026-03-09","2026-03-10","2026-03-11","2026-03-13","2026-03-16","2026-03-17","2026-03-18","2026-03-19","2026-03-20","2026-03-21","2026-03-22","2026-03-23","2026-03-24","2026-03-25","2026-03-26","2026-04-01","2026-04-02","2026-04-03","2026-04-04","2026-04-05","2026-04-06","2026-04-07","2026-04-08","2026-04-09","2026-04-10","2026-04-11","2026-04-12","2026-04-13","2026-04-14","2026-04-15","2026-04-16","2026-04-17","2026-04-18","2026-04-19","2026-04-20","2026-04-21","2026-04-22","2026-04-23","2026-04-24","2026-04-25","2026-04-26","2026-04-27","2026-04-28","2026-04-29","2026-04-30","2026-05-01","2026-05-02","2026-05-03","2026-05-04","2026-05-05","2026-05-06","2026-05-07","2026-05-08"],"Leads":[1,1,2,3,1,2,1,1,973,976,966,971,1,5,199,208,13,16,22,17,20,18,29,12,16,18,16,17,18,29,57,27,26,30,35,35,34,34,35,42,56,51,86,225,41,46,55,60,58,47,74,1931,130,48]},"funnel":{"stages":["Inicial","Start","Asistencia Humana","Agendamiento","Visita Agendada","Interesado - calificación","Cliente escrituró"],"values":[54,39,5836,17,9,4,1]},"etapas":{"Etapa":["Asistencia Humana","Perdidos","Vende tu campo","Inicial","Start","Agendamiento","Visita Agendada","Interesado - calificación","Cliente escrituró"],"Leads":[5836,1762,113,54,39,17,9,4,1]},"campaigns":{"names":["Eva ortiz - FLQ","Linkad - Altavista de Frutillar Mar26_Group_1","Video - LC","Compra tu Parcela","Lomas de Puertecillo","Santa Sofía","Hacienda Don Félix","Alto Pichilemu","Hacienda Vichuquen","Lomas de Constitución"],"leads":[1,1,1,2,53,64,86,118,261,414],"conv":[0,0,0,0,0,0,1.16,0,0,0.72]},"attention":{"labels":["Humano","IA (VAMBE)","Sin atender"],"values":[6281,1119,435]},"att_weekly":{"Humano":{"x":["2026-03-09","2026-03-16","2026-03-23","2026-03-30","2026-04-06","2026-04-13","2026-04-20","2026-04-27","2026-05-04"],"y":[1,3751,394,10,19,39,38,84,1945]},"IA (VAMBE)":{"x":["2026-03-02","2026-03-09","2026-03-16","2026-03-23","2026-03-30","2026-04-06","2026-04-13","2026-04-20","2026-04-27","2026-05-04"],"y":[1,6,21,5,67,88,146,210,361,214]},"Sin atender":{"x":["2026-03-16","2026-03-23","2026-03-30","2026-04-06","2026-04-13","2026-04-20","2026-04-27","2026-05-04"],"y":[118,14,11,19,37,39,126,71]}},"score_camp":{"names":["Carrusel - Genérico Jul25_Group_1","Santa Sofía","Eva ortiz - FLQ","Alto Pichilemu","Hacienda Don Félix","Lomas de Constitución","Hacienda Vichuquen","Lomas de Puertecillo"],"scores":[8.0,16.7,25.0,26.4,27.5,28.1,28.2,35.0]},"won_table":[{"Nombre Contacto":"C Roura Wladimir","Etapa":"Visita Agendada","Historial Etapas":"Inicial,Interesado - calificación ,Agendamiento ,Asistencia Humana,Visita Agendada","Lead Score":65,"Ad Content":"—"},{"Nombre Contacto":"Felipe Abel Bravo Mercadal","Etapa":"Visita Agendada","Historial Etapas":"Inicial,Agendamiento ,Visita Agendada","Lead Score":0,"Ad Content":"—"},{"Nombre Contacto":"Aurelia Espinoza Faundez","Etapa":"Visita Agendada","Historial Etapas":"Start, Inicial,Agendamiento ,Visita Agendada","Lead Score":0,"Ad Content":"Lomas de Constitución"},{"Nombre Contacto":"Catalina Andrea Morales Cordova","Etapa":"Visita Agendada","Historial Etapas":"Inicial,Interesado - calificación ,Agendamiento ,Visita Agendada","Lead Score":40,"Ad Content":"Lomas de Constitución"},{"Nombre Contacto":"Lukas Rencoret","Etapa":"Visita Agendada","Historial Etapas":"Inicial,Asistencia Humana, Inicial,Asistencia Humana,Perdidos, Inicial,Interesado - calificación ,Agendamiento ,Asistencia Humana,Agendamiento ,Visita Agendada","Lead Score":20,"Ad Content":"—"},{"Nombre Contacto":"C Roura Wladimir","Etapa":"Cliente escrituró","Historial Etapas":"Inicial,Asistencia Humana,Cliente escrituró","Lead Score":0,"Ad Content":"—"},{"Nombre Contacto":"Titoxsaa","Etapa":"Visita Agendada","Historial Etapas":"Inicial,Agendamiento ,Asistencia Humana,Visita Agendada","Lead Score":0,"Ad Content":"Hacienda Don Félix"},{"Nombre Contacto":"Alexis Murga González","Etapa":"Visita Agendada","Historial Etapas":"Inicial,Agendamiento ,Visita Agendada","Lead Score":0,"Ad Content":"Lomas de Constitución"},{"Nombre Contacto":"Iván","Etapa":"Visita Agendada","Historial Etapas":"Inicial,Visita Agendada","Lead Score":0,"Ad Content":"—"},{"Nombre Contacto":"Eduardo Ruiz","Etapa":"Visita Agendada","Historial Etapas":"Inicial,Agendamiento ,Visita Agendada","Lead Score":0,"Ad Content":"—"}]};
+
+// ── PLOTLY CONFIG ───────────────────────────────────────────────────────────
+const LAYOUT_BASE = {
+  paper_bgcolor: '#1a1d27',
+  plot_bgcolor:  '#1a1d27',
+  font: { color: '#e2e8f0', family: 'Segoe UI, system-ui, sans-serif', size: 12 },
+  margin: { l: 50, r: 20, t: 20, b: 50 },
+  xaxis: { gridcolor: '#2a2d3e', zerolinecolor: '#2a2d3e' },
+  yaxis: { gridcolor: '#2a2d3e', zerolinecolor: '#2a2d3e' },
+  colorway: ['#4f8ef7','#34d399','#fb923c','#f87171','#a78bfa','#fbbf24'],
+};
+const CFG = { responsive: true, displayModeBar: false };
+
+function layout(overrides) { return Object.assign({}, LAYOUT_BASE, overrides); }
+
+// ── TIMELINE ────────────────────────────────────────────────────────────────
+let granularity = 'semana';
+
+function drawTimeline() {
+  const src = granularity === 'semana' ? D.timeline : D.timeline_day;
+  const xKey = granularity === 'semana' ? 'Semana' : 'Día';
+  Plotly.react('chart-timeline', [{
+    type: 'bar', x: src[xKey], y: src.Leads,
+    marker: { color: src.Leads.map(v => v > 500 ? '#4f8ef7' : '#2d5fa8'), line: { width: 0 } },
+    hovertemplate: '<b>%{x}</b><br>Leads: %{y}<extra></extra>',
+  }], layout({ margin: { l: 50, r: 20, t: 10, b: 50 } }), CFG);
+}
+
+function setGran(g) {
+  granularity = g;
+  document.querySelectorAll('.toggle-btn').forEach(b => b.classList.toggle('active', b.textContent.toLowerCase().includes(g === 'semana' ? 'sem' : 'dia')));
+  drawTimeline();
+}
+
+// ── FUNNEL ──────────────────────────────────────────────────────────────────
+function drawFunnel() {
+  Plotly.newPlot('chart-funnel', [{
+    type: 'funnel', y: D.funnel.stages, x: D.funnel.values,
+    textposition: 'inside', textinfo: 'value+percent initial',
+    marker: { color: ['#08306b','#0a4a8f','#1565c0','#1976d2','#42a5f5','#90caf9','#bbdefb'].slice(0, D.funnel.stages.length) },
+    connector: { line: { color: '#2a2d3e', width: 1 } },
+    hovertemplate: '<b>%{y}</b><br>Leads: %{x}<extra></extra>',
+  }], layout({ margin: { l: 160, r: 20, t: 10, b: 20 } }), CFG);
+}
+
+// ── ETAPAS BAR ───────────────────────────────────────────────────────────────
+function drawEtapas() {
+  Plotly.newPlot('chart-etapas', [{
+    type: 'bar', orientation: 'h',
+    x: D.etapas.Leads, y: D.etapas.Etapa,
+    marker: { color: '#4f8ef7', opacity: 0.85 },
+    hovertemplate: '<b>%{y}</b><br>%{x} leads<extra></extra>',
+    text: D.etapas.Leads, textposition: 'outside',
+  }], layout({ margin: { l: 180, r: 60, t: 10, b: 30 } }), CFG);
+
+  // table
+  const tb = document.getElementById('etapas-table');
+  tb.innerHTML = D.etapas.Etapa.map((e, i) => `
+    <tr>
+      <td><span class="badge-stage">${e}</span></td>
+      <td>${D.etapas.Leads[i].toLocaleString()}</td>
+      <td>${(D.etapas.Leads[i]/D.kpis.total*100).toFixed(1)}%</td>
+    </tr>`).join('');
+}
+
+// ── CAMPAIGNS ───────────────────────────────────────────────────────────────
+function drawCampaigns() {
+  Plotly.newPlot('chart-camp-leads', [{
+    type: 'bar', orientation: 'h',
+    x: D.campaigns.leads, y: D.campaigns.names,
+    marker: { color: D.campaigns.leads.map((_, i) => `hsl(${210 + i*8},70%,${45+i*3}%)`), line:{width:0} },
+    hovertemplate: '<b>%{y}</b><br>%{x} leads<extra></extra>',
+    text: D.campaigns.leads, textposition: 'outside',
+  }], layout({ margin: { l: 200, r: 60, t: 10, b: 30 } }), CFG);
+
+  Plotly.newPlot('chart-camp-conv', [{
+    type: 'bar', orientation: 'h',
+    x: D.campaigns.conv, y: D.campaigns.names,
+    marker: { color: D.campaigns.conv.map(v => v > 0 ? '#34d399' : '#2a2d3e'), line:{width:0} },
+    hovertemplate: '<b>%{y}</b><br>Conv: %{x}%<extra></extra>',
+    text: D.campaigns.conv.map(v => v > 0 ? v+'%' : ''), textposition: 'outside',
+  }], layout({ margin: { l: 200, r: 60, t: 10, b: 30 } }), CFG);
+
+  Plotly.newPlot('chart-score-camp', [{
+    type: 'bar', orientation: 'h',
+    x: D.score_camp.scores, y: D.score_camp.names,
+    marker: { color: D.score_camp.scores.map(v => `hsl(${30+v*1.5},85%,55%)`), line:{width:0} },
+    hovertemplate: '<b>%{y}</b><br>Score: %{x}<extra></extra>',
+    text: D.score_camp.scores, textposition: 'outside',
+  }], layout({ margin: { l: 210, r: 60, t: 10, b: 30 } }), CFG);
+
+  // table
+  const tb = document.getElementById('camp-table');
+  const sorted = D.campaigns.names.map((n,i)=>({n,l:D.campaigns.leads[i],c:D.campaigns.conv[i]}))
+    .sort((a,b)=>b.l-a.l);
+  tb.innerHTML = sorted.map(r=>`
+    <tr>
+      <td>${r.n}</td>
+      <td>${r.l.toLocaleString()}</td>
+      <td style="color:${r.c>0?'#34d399':'#8892a4'}">${r.c > 0 ? r.c+'%' : '—'}</td>
+    </tr>`).join('');
+}
+
+// ── ATTENTION ───────────────────────────────────────────────────────────────
+function drawAttention() {
+  Plotly.newPlot('chart-att-pie', [{
+    type: 'pie',
+    labels: D.attention.labels, values: D.attention.values,
+    hole: 0.45,
+    marker: { colors: ['#4f8ef7','#34d399','#f87171'] },
+    textfont: { color: '#e2e8f0' },
+    hovertemplate: '<b>%{label}</b><br>%{value} leads (%{percent})<extra></extra>',
+  }], layout({ margin: { l: 20, r: 20, t: 20, b: 20 },
+    legend: { font: { color: '#e2e8f0' } } }), CFG);
+
+  const colorMap = {'Humano':'#4f8ef7','IA (VAMBE)':'#34d399','Sin atender':'#f87171'};
+  const traces = Object.entries(D.att_weekly).map(([name, vals]) => ({
+    type: 'bar', name,
+    x: vals.x, y: vals.y,
+    marker: { color: colorMap[name] || '#aaa' },
+    hovertemplate: `<b>${name}</b><br>%{x}<br>%{y} leads<extra></extra>`,
+  }));
+  Plotly.newPlot('chart-att-weekly', traces,
+    layout({ barmode: 'stack', margin: { l: 50, r: 20, t: 10, b: 50 },
+      legend: { font: { color: '#e2e8f0' }, bgcolor: '#1a1d27' } }), CFG);
+}
+
+// ── WON TABLE ───────────────────────────────────────────────────────────────
+function drawWon() {
+  const tb = document.getElementById('won-table');
+  tb.innerHTML = D.won_table.map(r => `
+    <tr>
+      <td>${r['Nombre Contacto']}</td>
+      <td><span class="${r['Etapa']==='Cliente escrituró'?'badge-won':'badge-stage'}">${r['Etapa']}</span></td>
+      <td>${r['Ad Content']}</td>
+      <td style="color:${r['Lead Score']>0?'#fb923c':'#8892a4'}">${r['Lead Score'] > 0 ? r['Lead Score'] : '—'}</td>
+      <td style="font-size:11px;color:#8892a4">${r['Historial Etapas'].split(',').slice(0,4).join(' → ')}</td>
+    </tr>`).join('');
+}
+
+// ── TABS ────────────────────────────────────────────────────────────────────
+const drawn = {};
+function showTab(id) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  event.target.classList.add('active');
+
+  if (!drawn[id]) {
+    drawn[id] = true;
+    if (id === 'funnel')    { drawFunnel(); drawEtapas(); }
+    if (id === 'campaigns') { drawCampaigns(); }
+    if (id === 'attention') { drawAttention(); }
+    if (id === 'won')       { drawWon(); }
+  }
+  window.dispatchEvent(new Event('resize'));
+}
+
+// ── INIT ────────────────────────────────────────────────────────────────────
+drawTimeline();
+drawn['overview'] = true;
+</script>
+</body>
+</html>
